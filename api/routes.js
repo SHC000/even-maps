@@ -1,9 +1,4 @@
-const responseHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-  'Cache-Control': 'no-store',
-}
+import { fetchKakao, jsonResponse, readKakaoRequest } from '../lib/kakao.js'
 
 // 첫 번째 옵션은 앱에서 비교 화면에 보여 줄 대표 경로다.
 const routeOptions = {
@@ -13,36 +8,10 @@ const routeOptions = {
 }
 const coordinateLimits = { start_x: 180, start_y: 90, end_x: 180, end_y: 90 }
 
-function jsonResponse(data, status) {
-  return Response.json(data, { status, headers: responseHeaders })
-}
-
 export default {
   async fetch(request) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: responseHeaders })
-    }
-    if (request.method !== 'POST') {
-      return Response.json({ error: 'POST 요청을 사용하세요.' }, {
-        status: 405, headers: { ...responseHeaders, Allow: 'POST, OPTIONS' },
-      })
-    }
-
-    const authorization = request.headers.get('Authorization')
-    if (!authorization || !/^KakaoAK [^\s,]+$/.test(authorization)) {
-      return jsonResponse({ error: 'Authorization 헤더에 KakaoAK와 REST API 키가 필요합니다.' }, 401)
-    }
-    const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
-    if (contentType !== 'application/json') {
-      return jsonResponse({ error: 'Content-Type은 application/json이어야 합니다.' }, 415)
-    }
-
-    let body
-    try {
-      body = await request.json()
-    } catch {
-      return jsonResponse({ error: 'JSON 본문을 확인하세요.' }, 400)
-    }
+    const { response, authorization, body } = await readKakaoRequest(request)
+    if (response) return response
     if (typeof body?.mode !== 'string' || !Object.hasOwn(routeOptions, body.mode)) {
       return jsonResponse({ error: 'mode는 walk, publictraffic, bicycle 중 하나여야 합니다.' }, 400)
     }
@@ -66,11 +35,7 @@ export default {
     }
 
     try {
-      const upstream = await fetch(kakaoUrl, {
-        headers: { Authorization: authorization },
-        redirect: 'error',
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
-      })
+      const upstream = await fetchKakao(kakaoUrl, authorization, request.signal)
       const data = await upstream.json()
       if (!upstream.ok) {
         // 인증 오류 메시지에는 사용자가 전송한 키가 포함될 수 있다.
