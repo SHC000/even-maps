@@ -50,4 +50,5 @@ Content-Type: application/json
 ## 실행
 
 Node.js 24에서 `npm test`로 검증한다. Vercel CLI를 쓰는 경우 프로젝트 폴더에서 `vercel dev`를 실행한다. 호스팅 시 프로젝트 루트는 이 폴더이며, 프레임워크 설정은 `Other`를 사용한다. [Vercel Node.js 함수 가이드](https://vercel.com/docs/functions/runtimes/node-js)
+
 Vercel deployment connection test
